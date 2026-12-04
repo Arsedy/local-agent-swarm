@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-agent-swarm"
+version = "0.1.0"
+description = "Hybrid Cloud-Local Multi-Agent Software Engineering System"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.12.5",
+    "rich>=13.9.4",
+    "httpx>=0.28.1",
+    "google-genai>=1.2.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.scripts]
+swarm = "orchestrator.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["orchestrator*", "shared*"]

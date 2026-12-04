@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>local-agent-swarm — 3D Architecture &amp; Pipeline Visualizer</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-cube" aria-hidden="true"></div>
+      <div>
+        <h1>local-agent-swarm</h1>
+        <p class="subtitle">Interactive 3D Docker &amp; Hybrid AI Pipeline Blueprint (Simulated Mock Trace)</p>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-group" role="group" aria-label="Scenario selector">
+        <span class="control-label">Scenario</span>
+        <select id="scenario-select" class="select-input">
+          <option value="happy">1. Happy Path: JWT Refresh Rotation</option>
+          <option value="blocked">2. Lock Contention &amp; 3-Retry BLOCKED Escalation</option>
+          <option value="custom">3. Custom Goal Prompt Simulator</option>
+        </select>
+      </div>
+
+      <div class="control-group" role="group" aria-label="Hardware preset">
+        <span class="control-label">Hardware Preset</span>
+        <div class="segmented" id="preset-toggle">
+          <button type="button" class="seg-btn" data-preset="dev-light">dev-light (16GB / 1W)</button>
+          <button type="button" class="seg-btn active" data-preset="prod-64gb">prod-64gb (64GB / 4W)</button>
+        </div>
+      </div>
+
+      <div class="playback-group">
+        <button type="button" id="btn-prev" class="btn" title="Previous step">&larr; Prev</button>
+        <button type="button" id="btn-play" class="btn btn-primary">&#9654; Play</button>
+        <button type="button" id="btn-next" class="btn" title="Next step">Next &rarr;</button>
+        <button type="button" id="btn-reset" class="btn">Reset</button>
+        <button type="button" id="btn-speed" class="btn" title="Toggle playback speed">1x</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="custom-goal-bar" class="custom-goal-bar hidden">
+    <label for="custom-goal-input" class="custom-label">Custom Orchestrator Goal:</label>
+    <input
+      id="custom-goal-input"
+      type="text"
+      class="text-input"
+      value="Add rate-limiting middleware with Redis sliding window and unit tests"
+      placeholder="e.g. Add rate-limiting middleware with Redis sliding window..."
+    />
+    <button type="button" id="btn-apply-goal" class="btn btn-primary">Simulate DAG &amp; Prompts</button>
+  </section>
+
+  <nav class="step-scrubber" aria-label="Pipeline steps">
+    <div class="step-narrative">
+      <span id="step-badge" class="step-badge">STEP 1 / 8</span>
+      <h2 id="step-title">Loading pipeline...</h2>
+      <p id="step-desc"></p>
+    </div>
+    <ol id="step-pills" class="step-pills"></ol>
+  </nav>
+
+  <main class="workspace-grid">
+    <!-- Left / Top: 3D Isometric Docker Cubes Stage -->
+    <section class="stage-panel" aria-label="3D Architecture Stage">
+      <div class="stage-header">
+        <div class="zone-legend">
+          <span class="legend-pill cloud">Cloud API</span>
+          <span class="legend-pill host">macOS Metal Host (No Docker GPU)</span>
+          <span class="legend-pill docker">Docker Bridge: agent-net</span>
+        </div>
+        <div id="hardware-stats" class="hw-stats">64GB Unified RAM &bull; 4 Workers &bull; KV Prefix Cache Active</div>
+      </div>
+
+      <div id="iso-stage" class="iso-stage">
+        <svg id="packet-svg" class="packet-svg" aria-hidden="true"></svg>
+
+        <!-- Zone 1: Cloud + Native Host Row -->
+        <div class="stage-row top-row">
+          <div class="zone-box cloud-zone">
+            <div class="zone-title">External PC + Cloud Orchestrator</div>
+            <div class="cube-slot">
+              <button type="button" class="cube-node cube-cloud" data-cube="orchestrator" id="cube-orchestrator">
+                <div class="cube-3d">
+                  <div class="face top"><span>Gemini API</span></div>
+                  <div class="face left"><span>CLI</span></div>
+                  <div class="face right"><span>DAG + Diff</span></div>
+                </div>
+                <div class="cube-label">
+                  <strong>orchestrator</strong>
+                  <small>swarm CLI (typer)</small>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="zone-box host-zone">
+            <div class="zone-title">Native macOS Apple Silicon Host (Metal) &mdash; Outside Docker</div>
+            <div class="cube-slot">
+              <button type="button" class="cube-node cube-host" data-cube="host-inference" id="cube-host-inference">
+                <div class="cube-3d">
+                  <div class="face top"><span>:8000/v1</span></div>
+                  <div class="face left"><span>oMLX</span></div>
+                  <div class="face right"><span>Metal GPU</span></div>
+                </div>
+                <div class="cube-label">
+                  <strong>host-inference</strong>
+                  <small id="host-model-label">Qwen4-35B-A3B + Embed/Rerank 0.6B</small>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zone 2: Docker agent-net Core Infrastructure -->
+        <div class="zone-box docker-zone">
+          <div class="zone-title">
+            Docker Compose Network: <code>agent-net</code>
+            <span class="ro-chip" title="Mounted read-only into rag-gateway and workers">./prompts:/app/prompts:ro</span>
+          </div>
+
+          <div class="docker-core-row">
+            <button type="button" class="cube-node cube-gateway" data-cube="rag-gateway" id="cube-rag-gateway">
+              <div class="cube-3d">
+                <div class="face top"><span>:8080/mcp</span></div>
+                <div class="face left"><span>FastAPI</span></div>
+                <div class="face right"><span>FastMCP</span></div>
+              </div>
+              <div class="cube-label">
+                <strong>rag-gateway</strong>
+                <small>Hybrid RAG + MCP + Auth</small>
+              </div>
+            </button>
+
+            <button type="button" class="cube-node cube-qdrant" data-cube="qdrant" id="cube-qdrant">
+              <div class="cube-3d">
+                <div class="face top"><span>:6333</span></div>
+                <div class="face left"><span>Dense</span></div>
+                <div class="face right"><span>BM25 RRF</span></div>
+              </div>
+              <div class="cube-label">
+                <strong>qdrant</strong>
+                <small>AST Chunks + Vectors</small>
+              </div>
+            </button>
+
+            <button type="button" class="cube-node cube-postgres" data-cube="mind-db" id="cube-mind-db">
+              <div class="cube-3d">
+                <div class="face top"><span>:5432</span></div>
+                <div class="face left"><span>Mind</span></div>
+                <div class="face right"><span>DAG SQL</span></div>
+              </div>
+              <div class="cube-label">
+                <strong>mind-db</strong>
+                <small>Postgres 16 Blackboard</small>
+              </div>
+            </button>
+
+            <button type="button" class="cube-node cube-redis" data-cube="event-bus" id="cube-event-bus">
+              <div class="cube-3d">
+                <div class="face top"><span>:6379</span></div>
+                <div class="face left"><span>Streams</span></div>
+                <div class="face right"><span>NX Locks</span></div>
+              </div>
+              <div class="cube-label">
+                <strong>event-bus</strong>
+                <small>Redis 7 AOF Queue</small>
+              </div>
+            </button>
+          </div>
+
+          <div class="workers-header">
+            <span>Scalable Worker Containers (<code>--scale worker=<span id="worker-scale-count">4</span></code>) &bull; Zero DB Credentials</span>
+            <span class="worktree-chip">/workspace/worktrees &harr; isolated branches</span>
+          </div>
+          <div id="workers-row" class="workers-row"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right / Bottom: Deep-Dive Inspector -->
+    <aside class="inspector-panel" aria-label="Pipeline Inspector">
+      <div class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="trace" role="tab">Cube &amp; Packet Trace</button>
+        <button type="button" class="tab-btn" data-tab="prefix" role="tab">Prefix-Cache Stack</button>
+        <button type="button" class="tab-btn" data-tab="mind" role="tab">Shared Mind &amp; Redis</button>
+        <button type="button" class="tab-btn" data-tab="rag" role="tab">Hybrid RAG Funnel</button>
+        <button type="button" class="tab-btn" data-tab="hygiene" role="tab">Worktrees &amp; Hygiene</button>
+      </div>
+
+      <div class="tab-body">
+        <!-- Tab 1: Cube & Packet Trace -->
+        <div class="tab-pane active" id="tab-trace">
+          <div class="card">
+            <div class="card-head">
+              <span id="inspector-cube-title" class="card-title">Selected Node: orchestrator</span>
+              <span id="inspector-cube-badge" class="badge">CLOUD</span>
+            </div>
+            <p id="inspector-cube-desc" class="muted"></p>
+            <ul id="inspector-cube-constraints" class="constraint-list"></ul>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span id="packet-title" class="card-title">Live Wire Payload</span>
+              <span id="packet-proto" class="badge badge-info">HTTPS / JSON</span>
+            </div>
+            <pre id="packet-payload" class="code-block"></pre>
+          </div>
+        </div>
+
+        <!-- Tab 2: Prefix-Cache Stack -->
+        <div class="tab-pane" id="tab-prefix">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Host KV Prefix-Cache Efficiency</span>
+              <span id="kv-hit-badge" class="badge badge-good">82% Prefix Reused</span>
+            </div>
+            <div class="kv-meter">
+              <div id="kv-meter-fill" class="kv-meter-fill" style="width: 82%"></div>
+            </div>
+            <p class="muted small-note">
+              Every worker sends messages in strict <code>[Static] &rarr; [Summary] &rarr; [Dynamic]</code> order so Apple Silicon Metal KV caches skip recomputing shared tokens across workers.
+            </p>
+          </div>
+
+          <div class="prefix-layer layer-static">
+            <div class="layer-head">
+              <strong>[0] Static System Prompt</strong>
+              <span class="badge badge-good">KV CACHE HIT (byte-identical)</span>
+            </div>
+            <pre id="prefix-static-code" class="code-block compact"></pre>
+          </div>
+
+          <div class="prefix-layer layer-summary">
+            <div class="layer-head">
+              <strong>[1] Shared Project Architecture Summary</strong>
+              <span class="badge badge-good">KV CACHE HIT (cached/sprint)</span>
+            </div>
+            <pre id="prefix-summary-code" class="code-block compact"></pre>
+          </div>
+
+          <div class="prefix-layer layer-dynamic">
+            <div class="layer-head">
+              <strong>[2] Dynamic Task Payload + Handovers + Top-5 Chunks</strong>
+              <span class="badge badge-warn">COMPUTE (per task)</span>
+            </div>
+            <pre id="prefix-dynamic-code" class="code-block compact"></pre>
+          </div>
+        </div>
+
+        <!-- Tab 3: Shared Mind & Redis -->
+        <div class="tab-pane" id="tab-mind">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">PostgreSQL <code>tasks</code> Blackboard</span>
+              <span class="badge">mind-db</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Status</th>
+                    <th>Worker</th>
+                    <th>Target Files</th>
+                    <th>Depends</th>
+                  </tr>
+                </thead>
+                <tbody id="mind-tasks-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Redis Streams &amp; File Locks (<code>SET NX EX 600</code>)</span>
+              <span class="badge">event-bus</span>
+            </div>
+            <div id="redis-locks-wrap" class="pill-wrap"></div>
+            <div id="redis-stream-meta" class="muted small-note"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Structured Handover Notes (&le;10 lines)</span>
+              <span class="badge badge-good">handover_notes</span>
+            </div>
+            <div id="handover-list" class="handover-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Hybrid RAG Funnel -->
+        <div class="tab-pane" id="tab-rag">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Dual-Track Hybrid RAG Funnel</span>
+              <span class="badge badge-info">30 RRF &rarr; 5 Reranked</span>
+            </div>
+            <div class="funnel-steps">
+              <div class="funnel-box">
+                <strong>Track A: Dense</strong>
+                <span>Qwen3-Embedding-0.6B (1024-d)</span>
+              </div>
+              <div class="funnel-box">
+                <strong>Track B: Sparse</strong>
+                <span>fastembed BM25 Token Match</span>
+              </div>
+              <div class="funnel-box">
+                <strong>Qdrant RRF Fusion</strong>
+                <span>Top 30 Candidates</span>
+              </div>
+              <div class="funnel-box highlight">
+                <strong>Host Reranker</strong>
+                <span>Top 5 (&le;3.5K tokens)</span>
+              </div>
+            </div>
+            <p id="rag-query-line" class="muted small-note"></p>
+          </div>
+          <div id="rag-chunks-list" class="chunks-list"></div>
+        </div>
+
+        <!-- Tab 5: Worktrees & Context Hygiene -->
+        <div class="tab-pane" id="tab-hygiene">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Context Hygiene Meter (Per-Task Memory Reset)</span>
+              <span id="hygiene-tokens-badge" class="badge badge-good">0 tokens (clean)</span>
+            </div>
+            <div class="kv-meter">
+              <div id="hygiene-meter-fill" class="kv-meter-fill hygiene-fill" style="width: 0%"></div>
+            </div>
+            <p id="hygiene-caption" class="muted small-note"></p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Isolated Git Worktrees &amp; Deterministic Test Log</span>
+              <span id="test-status-badge" class="badge">IDLE</span>
+            </div>
+            <div id="worktree-badges" class="pill-wrap"></div>
+            <pre id="test-log-output" class="code-block compact"></pre>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer-note">
+    <span>Built as a self-directed AI systems engineering blueprint &mdash; 100% static client-side simulation, zero external network calls.</span>
+    <span>Repo docs &amp; source: <code>README.md</code> &bull; <code>docker-compose.yml</code></span>
+  </footer>
+</body>
+</html>

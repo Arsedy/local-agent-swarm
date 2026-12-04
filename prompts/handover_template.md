@@ -1,0 +1,4 @@
+- Changed Files: `<comma-separated relative file paths>`
+- Interfaces/Contracts Added: `<new classes, functions, endpoints, or "none">`
+- Env/Config Impact: `<new env vars, dependencies, schema changes, or "none">`
+- Verification Result: `<ruff check: pass/fail; pytest: X passed>`

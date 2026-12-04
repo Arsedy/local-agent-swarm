@@ -1,0 +1,135 @@
+name: local-agent-swarm
+
+networks:
+  agent-net:
+    driver: bridge
+
+volumes:
+  qdrant_data:
+  postgres_data:
+  redis_data:
+
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    networks:
+      - agent-net
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mind-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks:
+      - agent-net
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agent_mind}
+      POSTGRES_USER: ${POSTGRES_USER:-swarm_gateway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres-password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-swarm_gateway} -d ${POSTGRES_DB:-agent_mind}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  event-bus:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    networks:
+      - agent-net
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rag-gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    networks:
+      - agent-net
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-change-me-gateway-token}
+      INFERENCE_BASE_URL: ${INFERENCE_BASE_URL:-http://host.docker.internal:8000/v1}
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:-local-no-key-required}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Qwen3-Embedding-0.6B}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1024}
+      RERANKER_MODEL: ${RERANKER_MODEL:-Qwen3-Reranker-0.6B}
+      RERANK_MODE: ${RERANK_MODE:-auto}
+      INFERENCE_TIMEOUT_SECONDS: ${INFERENCE_TIMEOUT_SECONDS:-120}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-swarm_gateway}:${POSTGRES_PASSWORD:-change-me-postgres-password}@mind-db:5432/${POSTGRES_DB:-agent_mind}
+      REDIS_URL: redis://event-bus:6379/0
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-codebase_chunks}
+      PROMPTS_DIR: /app/prompts
+      REPO_PATH: /workspace/repo
+      WORKTREES_DIR: /workspace/worktrees
+      TARGET_MAIN_BRANCH: ${TARGET_MAIN_BRANCH:-main}
+    volumes:
+      - ./prompts:/app/prompts:ro
+      - ${TARGET_REPO_PATH:-./sample_repo}:/workspace/repo
+      - ${WORKTREES_PATH:-./.worktrees}:/workspace/worktrees
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      mind-db:
+        condition: service_healthy
+      event-bus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    restart: unless-stopped
+    networks:
+      - agent-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Zero Postgres or Qdrant credentials or URLs are passed to workers.
+    environment:
+      GATEWAY_URL: http://rag-gateway:8080
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-change-me-gateway-token}
+      REDIS_URL: redis://event-bus:6379/0
+      INFERENCE_BASE_URL: ${INFERENCE_BASE_URL:-http://host.docker.internal:8000/v1}
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:-local-no-key-required}
+      WORKER_MODEL: ${WORKER_MODEL:-Qwen4-35B-A3B}
+      WORKER_MAX_TOKENS: ${WORKER_MAX_TOKENS:-6144}
+      WORKER_MAX_TOOL_TURNS: ${WORKER_MAX_TOOL_TURNS:-14}
+      INFERENCE_TIMEOUT_SECONDS: ${INFERENCE_TIMEOUT_SECONDS:-120}
+      PROMPTS_DIR: /app/prompts
+      REPO_PATH: /workspace/repo
+      WORKTREES_DIR: /workspace/worktrees
+      TARGET_MAIN_BRANCH: ${TARGET_MAIN_BRANCH:-main}
+    volumes:
+      - ./prompts:/app/prompts:ro
+      - ${TARGET_REPO_PATH:-./sample_repo}:/workspace/repo
+      - ${WORKTREES_PATH:-./.worktrees}:/workspace/worktrees
+    depends_on:
+      rag-gateway:
+        condition: service_healthy
+      event-bus:
+        condition: service_healthy
